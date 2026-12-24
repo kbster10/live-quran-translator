@@ -16,6 +16,7 @@ const T = {
     note: "Alles gebeurt op dit toestel: er wordt geen geluid opgeslagen of verstuurd. Houd het scherm aan; een browser stopt de microfoon zodra het scherm uitgaat. Een du'a of gewone spraak kan ten onrechte als vers worden herkend. De lichtere tekst is nog niet gereciteerd; die grens is een schatting naar rato van de Arabische woorden.",
     idle: "niet gestart", loading: "model laden…", listening: "luistert", stopped: "gestopt", unconfirmed: "nog niet bevestigd", none: "(geen vertaling)",
     states: { acquiring: "zoekt positie", locked: "volgt", ambiguous: "twijfelt", lost: "kwijt" },
+    sajda: "Neerbuigingsvers · volg de imam",
     summary: (min, n) => `${min} min · ${n} verzen herkend`, error: "Fout", translation: "Vertaling", unchanged: "tekst ongewijzigd", version: "versie",
     offline: "klaar voor gebruik zonder internet",
   },
@@ -27,6 +28,7 @@ const T = {
     note: "Everything happens on this device: no sound is stored or sent. Keep the screen on; a browser stops the microphone when the screen turns off. A du'a or ordinary speech can be mistaken for a verse. The fainter text has not been recited yet; that boundary is an estimate in proportion to the Arabic words.",
     idle: "not started", loading: "loading model…", listening: "listening", stopped: "stopped", unconfirmed: "not yet confirmed", none: "(no translation)",
     states: { acquiring: "finding position", locked: "following", ambiguous: "unsure", lost: "lost" },
+    sajda: "Verse of prostration · follow the imam",
     summary: (min, n) => `${min} min · ${n} verses recognised`, error: "Error", translation: "Translation", unchanged: "text unchanged", version: "version",
     offline: "ready for use without internet",
   },
@@ -50,6 +52,7 @@ function applyLang() {
     if (el.id === "nowText" && current) continue;
     el.textContent = t()[el.dataset.t];
   }
+  showSajda();
   setState(stateKey);
   listInputs();
   if (current) showVerse(current.verse, current.certain);
@@ -100,7 +103,17 @@ async function listInputs() {
 
 const text = (v) => data[lang()]?.verses[`${v.surah}:${v.ayah}`] ?? t().none;
 
+/** De 15 neerbuigingsverzen (Tanzil.net, CC BY). Alleen ter informatie: of er een sujud volgt, bepaalt de imam. */
+const SAJDA = new Set(["7:206", "13:15", "16:50", "17:109", "19:58", "22:18", "22:77", "25:60", "27:26", "32:15", "38:24", "41:38", "53:62", "84:21", "96:19"]);
+
+function showSajda() {
+  const on = !!current && SAJDA.has(`${current.verse.surah}:${current.verse.ayah}`);
+  $("sajda").hidden = !on;
+  $("sajda").textContent = on ? t().sajda : "";
+}
+
 function showVerse(verse, certain) {
+  showSajda();
   $("now").classList.remove("empty");
   $("now").classList.toggle("uncertain", !certain);
   $("nowNum").textContent = `${verse.surah}:${verse.ayah}`;
