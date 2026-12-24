@@ -123,15 +123,15 @@ function renderNow() {
   keepCentred();
 }
 
-/** Houdt de plek waar de recitatie is in het midden van het scherm. Alleen tijdens het luisteren; schuift pas bij
- *  een afwijking van meer dan een achtste van de schermhoogte, zodat de tekst niet bij elk woord beweegt. */
+/** Houdt de plek waar de recitatie is iets onder het midden van het scherm (op 60% van de hoogte), zodat de al
+ *  gereciteerde tekst erboven leesbaar blijft. Alleen tijdens het luisteren; schuift vloeiend per regel mee. */
 function keepCentred() {
   if (!policy || stateKey === "stopped" || stateKey === "idle") return;
   const el = $("nowText"), ahead = el.querySelector(".ahead");
   const r = (ahead && ahead.textContent.trim() ? ahead.getClientRects()[0] : null) ?? el.getBoundingClientRect();
   const y = ahead && ahead.textContent.trim() ? r.top + r.height / 2 : r.top + Math.min(r.height, innerHeight * 0.5) / 2;
-  const d = y - innerHeight / 2;
-  if (Math.abs(d) > innerHeight / 8) scrollBy({ top: d, behavior: "smooth" });
+  const d = y - innerHeight * 0.6;
+  if (Math.abs(d) > Math.max(20, r.height * 0.6)) scrollBy({ top: d, behavior: "smooth" });
 }
 
 function act(a) {
