@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#08211f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Live Quran Translator</title>
+<script>
+  // Thema vóór het tekenen zetten: de opgeslagen keuze, anders de voorkeur van het toestel.
+  document.documentElement.dataset.theme = localStorage.getItem("theme") || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+</script>
+<script type="importmap">
+{ "imports": { "onnxruntime-web/all": "./vendor/ort/ort.all.min.mjs", "@tilawa/core/web": "./vendor/tilawa/dist/web.js" } }
+</script>
+<style>
+  /* Zelfde palet als de tarawih-volger (ethaf.com). Geen webfonts: de app moet offline werken. */
+  :root {
+    color-scheme: dark;
+    --primary:#25b15d; --primary-50:#25b15d55; --primary-10:#25b15d1a;
+    --deep:#08211f; --bg:#111111; --panel:#15181a; --gray-dark:#373e3a; --gray:#b4b4b4; --light:#ededed; --white:#fff;
+    --accent:#25b15d; --card-a:#0c2b27; --card-b:#08211f; --marker-bg:#08211f; --hair:#ffffff14; --shadow:#0008; --header-end:#111111;
+    --verse-size:25px;
+    --star: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E%3Cg fill='none' stroke='%2325b15d' stroke-opacity='.13' stroke-width='1'%3E%3Crect x='24' y='24' width='48' height='48'/%3E%3Crect x='24' y='24' width='48' height='48' transform='rotate(45 48 48)'/%3E%3Ccircle cx='48' cy='48' r='11'/%3E%3Cpath d='M0 48h14M82 48h14M48 0v14M48 82v14'/%3E%3C/g%3E%3C/svg%3E");
+  }
+  :root[data-theme="light"] {
+    color-scheme: light;
+    --bg:#ffffff; --panel:#f7f7f7; --gray-dark:#cfd6d2; --gray:#5a635e; --light:#08211f; --white:#08211f;
+    --accent:#106c35; --card-a:#eef9f2; --card-b:#ffffff; --marker-bg:#ffffff; --hair:#08211f1a; --shadow:#08211f26; --header-end:#0b1716;
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.6 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; background:var(--bg); color:var(--light); min-height:100vh; }
+
+  header { background: var(--star) center/96px, linear-gradient(180deg, var(--deep), #0b1716 70%, var(--header-end)); border-bottom:1px solid var(--primary-50);
+    padding:calc(22px + env(safe-area-inset-top)) 16px 16px; text-align:center; }
+  header h1 { margin:0; font-size:24px; font-weight:600; letter-spacing:.04em; color:#fff; }
+  header p { margin:4px 0 0; color:#b4b4b4; font-size:14px; }
+
+  main { max-width: 860px; margin: 0 auto; padding: 16px 16px calc(40px + env(safe-area-inset-bottom)); }
+  .bar { display:flex; flex-wrap:wrap; gap:10px 14px; align-items:center; justify-content:center; margin-bottom:12px; }
+  button { font:inherit; padding:10px 22px; border-radius:999px; border:1px solid var(--gray-dark); background:transparent; color:var(--light); cursor:pointer; transition:all .2s ease-in-out; }
+  button:hover:not(:disabled) { border-color:var(--primary); color:var(--white); }
+  button.primary { background:var(--primary); border-color:var(--primary); color:var(--deep); font-weight:700; }
+  button.primary:hover:not(:disabled) { background:#2fc76b; color:var(--deep); }
+  button.small { padding:6px 14px; min-width:44px; }
+  button:disabled { opacity:.4; cursor:default; }
+  button:focus-visible, select:focus-visible, summary:focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
+  select { font:inherit; padding:8px 10px; border-radius:8px; border:1px solid var(--gray-dark); background:var(--panel); color:var(--light); max-width:100%; }
+  label { color:var(--gray); font-size:14px; display:inline-flex; gap:8px; align-items:center; }
+
+  #status { font-size:14px; color:var(--gray); display:flex; gap:12px; align-items:center; justify-content:center; flex-wrap:wrap; min-height:26px; }
+  #state { font-weight:600; color:var(--accent); padding:2px 12px; border:1px solid var(--primary-50); border-radius:999px; background:var(--primary-10); }
+  #meter { width:120px; height:6px; border-radius:3px; background:var(--gray-dark); overflow:hidden; }
+  #meter i { display:block; height:100%; width:0; background:var(--primary); }
+  #err { color:#ff6b6b; white-space:pre-wrap; text-align:center; }
+
+  #now { position:relative; margin:44px 0 18px; padding:72px 34px 34px; min-height:260px; text-align:center;
+    background: var(--star) center/96px, linear-gradient(180deg, var(--card-a), var(--card-b));
+    border:1px solid var(--primary-50); border-radius: 50% 50% 18px 18px / 110px 110px 18px 18px;
+    box-shadow: 0 0 0 5px var(--bg), 0 0 0 6px var(--primary-10), 0 18px 40px var(--shadow); }
+  .marker { position:absolute; top:-30px; left:50%; width:60px; height:60px; margin-left:-30px; display:grid; place-items:center; }
+  .marker::before, .marker::after { content:""; position:absolute; inset:7px; background:var(--marker-bg); border:1.5px solid var(--primary); }
+  .marker::after { transform:rotate(45deg); }
+  .marker span { position:relative; z-index:1; font-size:13px; font-weight:700; color:var(--accent); letter-spacing:.02em; }
+  #nowRef { color:var(--accent); font-size:14px; letter-spacing:.08em; text-transform:uppercase; margin-bottom:10px; min-height:22px; }
+  #nowText { font-size:var(--verse-size); line-height:1.5; color:var(--white); font-family: Georgia, "Times New Roman", serif; }
+  #now.uncertain #nowText { opacity:.55; }
+  #now.empty #nowText { color:var(--gray); font-size:17px; font-family:inherit; }
+
+  details { border:1px solid var(--gray-dark); border-radius:12px; padding:10px 16px; margin:14px 0; background:var(--panel); }
+  summary { cursor:pointer; color:var(--light); }
+  details .grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(250px,1fr)); gap:12px 18px; padding-top:12px; }
+  .note { font-size:13px; color:var(--gray); }
+
+  h2 { font-size:13px; font-weight:600; letter-spacing:.12em; text-transform:uppercase; color:var(--gray); margin:26px 0 4px; text-align:center; }
+  #log { list-style:none; padding:0; margin:0; }
+  #log li { padding:12px 0; border-top:1px solid var(--hair); display:grid; grid-template-columns: 62px 1fr; gap:10px; font-size:15px; align-items:start; }
+  #log li:first-child { border-top:0; }
+  #log .ref { color:var(--accent); font-weight:600; font-variant-numeric: tabular-nums; }
+  #credit { text-align:center; margin-top:28px; padding-top:16px; border-top:1px solid var(--hair); }
+  @media (max-width: 520px) {
+    #log li { grid-template-columns: 52px 1fr; }
+    #now { padding:46px 18px 24px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Live Quran Translator</h1>
+  <p data-t="subtitle"></p>
+</header>
+<main>
+  <div class="bar">
+    <button id="start" class="primary" data-t="start"></button>
+    <button id="stop" disabled data-t="stop"></button>
+  </div>
+  <div class="bar">
+    <label><span data-t="language"></span> <select id="lang"><option value="nl">Nederlands</option><option value="en">English</option></select></label>
+    <label><span data-t="theme"></span> <select id="theme"><option value="dark" data-t="dark"></option><option value="light" data-t="light"></option></select></label>
+    <label><span data-t="textSize"></span> <button id="smaller" class="small" aria-label="A-">A−</button><button id="larger" class="small" aria-label="A+">A+</button></label>
+  </div>
+
+  <div id="status">
+    <span id="state"></span>
+    <span id="meter"><i></i></span>
+    <span id="info"></span>
+  </div>
+  <div id="err"></div>
+
+  <section id="now" class="empty" aria-live="polite">
+    <div class="marker"><span id="nowNum">۞</span></div>
+    <div id="nowRef"></div>
+    <div id="nowText" data-t="placeholder"></div>
+  </section>
+
+  <details>
+    <summary data-t="settings"></summary>
+    <div class="grid">
+      <label><span data-t="input"></span> <select id="input"></select></label>
+      <label><span data-t="model"></span> <select id="tier"><option value="full" data-t="tierFull"></option><option value="lite" data-t="tierLite"></option></select></label>
+      <label><input type="checkbox" id="hear"> <span data-t="hear"></span></label>
+    </div>
+    <p class="note" data-t="note"></p>
+  </details>
+
+  <h2 data-t="earlier"></h2>
+  <ul id="log"></ul>
+  <p class="note" id="credit"></p>
+</main>
+<script type="module" src="app.mjs"></script>
+</body>
+</html>
