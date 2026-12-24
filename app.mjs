@@ -13,7 +13,7 @@ const T = {
     textSize: "Tekstgrootte", placeholder: "Hier verschijnt de vertaling van het vers dat wordt gereciteerd.", settings: "Instellingen",
     input: "Microfoon", theme: "Thema", dark: "Donker", light: "Licht", model: "Model", tierFull: "nauwkeurig (68 MB)", tierLite: "licht (25 MB)",
     hear: "Testopname laten horen", earlier: "Eerdere verzen", defaultMic: "Standaardmicrofoon", test: "Testopname",
-    note: "Alles gebeurt op dit toestel: er wordt geen geluid opgeslagen of verstuurd. Houd het scherm aan; een browser stopt de microfoon zodra het scherm uitgaat. Een du'a of gewone spraak kan ten onrechte als vers worden herkend.",
+    note: "Alles gebeurt op dit toestel: er wordt geen geluid opgeslagen of verstuurd. Houd het scherm aan; een browser stopt de microfoon zodra het scherm uitgaat. Een du'a of gewone spraak kan ten onrechte als vers worden herkend. De lichtere tekst is nog niet gereciteerd; die grens is een schatting naar rato van de Arabische woorden.",
     idle: "niet gestart", loading: "model laden…", listening: "luistert", stopped: "gestopt", unconfirmed: "nog niet bevestigd", none: "(geen vertaling)",
     states: { acquiring: "zoekt positie", locked: "volgt", ambiguous: "twijfelt", lost: "kwijt" },
     summary: (min, n) => `${min} min · ${n} verzen herkend`, error: "Fout", translation: "Vertaling", unchanged: "tekst ongewijzigd", version: "versie",
@@ -24,7 +24,7 @@ const T = {
     textSize: "Text size", placeholder: "The translation of the verse being recited appears here.", settings: "Settings",
     input: "Microphone", theme: "Theme", dark: "Dark", light: "Light", model: "Model", tierFull: "accurate (68 MB)", tierLite: "light (25 MB)",
     hear: "Play test recording aloud", earlier: "Earlier verses", defaultMic: "Default microphone", test: "Test recording",
-    note: "Everything happens on this device: no sound is stored or sent. Keep the screen on; a browser stops the microphone when the screen turns off. A du'a or ordinary speech can be mistaken for a verse.",
+    note: "Everything happens on this device: no sound is stored or sent. Keep the screen on; a browser stops the microphone when the screen turns off. A du'a or ordinary speech can be mistaken for a verse. The fainter text has not been recited yet; that boundary is an estimate in proportion to the Arabic words.",
     idle: "not started", loading: "loading model…", listening: "listening", stopped: "stopped", unconfirmed: "not yet confirmed", none: "(no translation)",
     states: { acquiring: "finding position", locked: "following", ambiguous: "unsure", lost: "lost" },
     summary: (min, n) => `${min} min · ${n} verses recognised`, error: "Error", translation: "Translation", unchanged: "text unchanged", version: "version",
@@ -36,7 +36,7 @@ const lang = () => $("lang").value;
 const t = () => T[lang()];
 
 const data = {};
-let tilawa = null, tilawaTier = null, mic = null, policy = null, ticker = null, wake = null, testEl = null, t0 = 0, stateKey = "idle", current = null;
+let tilawa = null, tilawaTier = null, mic = null, policy = null, ticker = null, wake = null, testEl = null, t0 = 0, stateKey = "idle", current = null, words = null, pos = null;
 
 function setState(key) {
   stateKey = key;
@@ -105,7 +105,21 @@ function showVerse(verse, certain) {
   $("now").classList.toggle("uncertain", !certain);
   $("nowNum").textContent = `${verse.surah}:${verse.ayah}`;
   $("nowRef").textContent = SURAHS[verse.surah - 1] + (certain ? "" : "  ·  " + t().unconfirmed);
-  $("nowText").textContent = text(verse);
+  renderNow();
+}
+
+/** Toont het vers; wat nog niet gereciteerd is staat lichter. De grens is naar rato van de Arabische woorden (schatting). */
+function renderNow() {
+  if (!current) return;
+  const key = `${current.verse.surah}:${current.verse.ayah}`, full = text(current.verse), n = words?.[key];
+  const el = $("nowText");
+  if (!n || pos?.key !== key) { el.textContent = full; return; }
+  const parts = full.split(" "), k = Math.max(0, Math.min(parts.length, Math.round((parts.length * pos.word) / n)));
+  const done = document.createElement("span"), rest = document.createElement("span");
+  done.textContent = parts.slice(0, k).join(" ");
+  rest.textContent = (k ? " " : "") + parts.slice(k).join(" ");
+  rest.className = "ahead";
+  el.replaceChildren(done, rest);
 }
 
 function act(a) {
@@ -161,12 +175,15 @@ async function start() {
     }
     $("info").textContent = "";
     policy = new Policy({ audio: false }, act);
+    pos = null;
+    if (!words) words = await (await fetch("data/words.json")).json().catch(() => null);
     const session = tilawa.startFreeRecitation();
     session.subscribe((e) => {
       if (e.type !== "position") return;
       setState(e.state);
       const w = e.observed?.[0]?.word;
       policy.onPosition(performance.now(), e.state, w?.surah, w?.ayah);
+      if (w && e.state === "locked") { pos = { key: `${w.surah}:${w.ayah}`, word: w.word }; renderNow(); }
     });
     mic = await tilawa.listen(session, { prepared, onLevel: (db) => ($("meter").firstChild.style.width = Math.max(0, Math.min(100, (db + 60) * 1.8)) + "%") });
     if (testEl) { testEl.addEventListener("ended", stop); await testEl.play(); }
