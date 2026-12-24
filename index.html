@@ -9,8 +9,8 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>Live Quran Translator</title>
 <script>
-  // Thema vóór het tekenen zetten: de opgeslagen keuze, anders de voorkeur van het toestel.
-  document.documentElement.dataset.theme = localStorage.getItem("theme") || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+  // Thema vóór het tekenen zetten: de opgeslagen keuze, anders donker.
+  document.documentElement.dataset.theme = localStorage.getItem("theme") || "dark";
 </script>
 <script type="importmap">
 { "imports": { "onnxruntime-web/all": "./vendor/ort/ort.all.min.mjs", "@tilawa/core/web": "./vendor/tilawa/dist/web.js" } }
