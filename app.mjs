@@ -113,13 +113,25 @@ function renderNow() {
   if (!current) return;
   const key = `${current.verse.surah}:${current.verse.ayah}`, full = text(current.verse), n = words?.[key];
   const el = $("nowText");
-  if (!n || pos?.key !== key) { el.textContent = full; return; }
+  if (!n || pos?.key !== key) { el.textContent = full; keepCentred(); return; }
   const parts = full.split(" "), k = Math.max(0, Math.min(parts.length, Math.round((parts.length * pos.word) / n)));
   const done = document.createElement("span"), rest = document.createElement("span");
   done.textContent = parts.slice(0, k).join(" ");
   rest.textContent = (k ? " " : "") + parts.slice(k).join(" ");
   rest.className = "ahead";
   el.replaceChildren(done, rest);
+  keepCentred();
+}
+
+/** Houdt de plek waar de recitatie is in het midden van het scherm. Alleen tijdens het luisteren; schuift pas bij
+ *  een afwijking van meer dan een achtste van de schermhoogte, zodat de tekst niet bij elk woord beweegt. */
+function keepCentred() {
+  if (!policy || stateKey === "stopped" || stateKey === "idle") return;
+  const el = $("nowText"), ahead = el.querySelector(".ahead");
+  const r = (ahead && ahead.textContent.trim() ? ahead.getClientRects()[0] : null) ?? el.getBoundingClientRect();
+  const y = ahead && ahead.textContent.trim() ? r.top + r.height / 2 : r.top + Math.min(r.height, innerHeight * 0.5) / 2;
+  const d = y - innerHeight / 2;
+  if (Math.abs(d) > innerHeight / 8) scrollBy({ top: d, behavior: "smooth" });
 }
 
 function act(a) {
