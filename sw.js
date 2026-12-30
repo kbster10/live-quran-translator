@@ -3,7 +3,8 @@
 // - Model, referentie en rekenbibliotheken (/tilawa/, /vendor/): eerst de bewaarde kopie; die veranderen alleen met een nieuwe VERSION.
 // - Testopnames (/test/) worden niet bewaard.
 const VERSION = "lqt-1";
-const SHELL = ["./", "app.mjs", "policy.mjs", "manifest.webmanifest", "icon-192.png", "icon-512.png", "data/nl.json", "data/en.json"];
+const SHELL = ["./", "app.mjs", "policy.mjs", "manifest.webmanifest", "icon-192.png", "icon-512.png", "data/nl.json", "data/en.json", "data/words.json",
+  "soeras.mjs", "letters/literata.woff2", "letters/inter.woff2", "letters/BouazziMaghribi-Regular.ttf"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

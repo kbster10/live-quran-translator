@@ -3,10 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#08211f">
+<meta name="theme-color" content="#0e100e">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preload" href="letters/literata.woff2" as="font" type="font/woff2" crossorigin>
 <title>Live Quran Translator</title>
 <script>
   // Thema vóór het tekenen zetten: de opgeslagen keuze, anders donker.
@@ -16,125 +17,150 @@
 { "imports": { "onnxruntime-web/all": "./vendor/ort/ort.all.min.mjs", "@tilawa/core/web": "./vendor/tilawa/dist/web.js" } }
 </script>
 <style>
-  /* Zelfde palet als de tarawih-volger (ethaf.com). Geen webfonts: de app moet offline werken. */
+  /* Zelfde ontwerp als de Tarawih-app 1.8: vlak, links uitgelijnd, warm nachtpalet. Lettertypen staan in de app zelf (offline). */
+  @font-face { font-family:Literata; src:url(letters/literata.woff2) format("woff2"); font-weight:200 900; font-display:swap; }
+  @font-face { font-family:Inter; src:url(letters/inter.woff2) format("woff2"); font-weight:100 900; font-display:swap; }
+  @font-face { font-family:Maghribi; src:url(letters/BouazziMaghribi-Regular.ttf) format("truetype"); font-display:swap; }
   :root {
-    color-scheme: dark;
-    --primary:#25b15d; --primary-50:#25b15d55; --primary-10:#25b15d1a;
-    --deep:#08211f; --bg:#111111; --panel:#15181a; --gray-dark:#373e3a; --gray:#b4b4b4; --light:#ededed; --white:#fff;
-    --accent:#25b15d; --card-a:#0c2b27; --card-b:#08211f; --marker-bg:#08211f; --hair:#ffffff14; --shadow:#0008; --header-end:#111111;
-    --verse-size:25px;
-    --star: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E%3Cg fill='none' stroke='%2325b15d' stroke-opacity='.13' stroke-width='1'%3E%3Crect x='24' y='24' width='48' height='48'/%3E%3Crect x='24' y='24' width='48' height='48' transform='rotate(45 48 48)'/%3E%3Ccircle cx='48' cy='48' r='11'/%3E%3Cpath d='M0 48h14M82 48h14M48 0v14M48 82v14'/%3E%3C/g%3E%3C/svg%3E");
+    color-scheme:dark; --verse-size:25px;
+    --canvas:#0e100e; --knop:#1f231f; --tekst:#e8dfce; --tweede:#aba79c; --nogniet:#908b80; --rand:#6b6a62; --haarlijn:#2b2e2a;
+    --groen:#69a892; --groenvlak:#1e5c49; --opgroen:#e8dfce; --oker:#c69c53; --stoptekst:#f2d8d2; --stoprand:#9a7168;
   }
   :root[data-theme="light"] {
-    color-scheme: light;
-    --bg:#ffffff; --panel:#f7f7f7; --gray-dark:#cfd6d2; --gray:#5a635e; --light:#08211f; --white:#08211f;
-    --accent:#106c35; --card-a:#eef9f2; --card-b:#ffffff; --marker-bg:#ffffff; --hair:#08211f1a; --shadow:#08211f26; --header-end:#0b1716;
+    color-scheme:light;
+    --canvas:#f7f2e8; --knop:#ece5d6; --tekst:#1d211d; --tweede:#55574f; --nogniet:#6b685e; --rand:#858175; --haarlijn:#dcd4c3;
+    --groen:#1e5c49; --groenvlak:#1e5c49; --opgroen:#f7f2e8; --oker:#7a5512; --stoptekst:#7a2f22; --stoprand:#a4695d;
   }
-  * { box-sizing: border-box; }
-  body { margin:0; font:16px/1.6 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; background:var(--bg); color:var(--light); min-height:100vh; }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  html, body { height:100%; margin:0; }
+  body { font:16px/1.5 Inter, system-ui, sans-serif; background:var(--canvas); color:var(--tekst); -webkit-text-size-adjust:100%; }
+  h1, h2, h3, p { margin:0; font-weight:400; }
+  .scherm { height:100dvh; max-width:42rem; margin:0 auto; padding:env(safe-area-inset-top) 24px calc(16px + env(safe-area-inset-bottom)); display:flex; flex-direction:column; }
+  .kop { display:flex; justify-content:space-between; align-items:center; gap:16px; min-height:56px; padding-top:8px; }
+  .titel { font-size:20px; line-height:28px; font-weight:600; }
+  .groen { color:var(--groen); } .oker { color:var(--oker); }
+  .klein { font-size:14px; line-height:20px; color:var(--tweede); }
+  .oker.klein { color:var(--oker); }
+  button, select { font:inherit; color:inherit; }
+  button { cursor:pointer; }
+  :focus-visible { outline:2px solid var(--groen); outline-offset:2px; }
+  .link { background:none; border:0; min-height:48px; padding:0 0 0 12px; font-size:14px; color:var(--tweede); }
+  .knop { width:100%; min-height:64px; padding:12px; border-radius:12px; border:1px solid var(--rand); background:var(--knop); font-size:17px; font-weight:500; }
+  .knop.hoofd { background:var(--groenvlak); border-color:var(--groen); color:var(--opgroen); }
+  .knop.stop { background:var(--canvas); border-color:var(--stoprand); color:var(--stoptekst); }
+  .knop:disabled { opacity:.6; cursor:default; }
+  .regel { display:flex; align-items:center; justify-content:space-between; gap:16px; width:100%; min-height:56px; padding:12px 0; margin:0; border:0; border-bottom:1px solid var(--haarlijn); background:none; text-align:left; }
+  .regel > :first-child { color:var(--tweede); flex:none; }
+  .regel > :last-child { text-align:right; min-width:0; }
+  .regel select { appearance:none; -webkit-appearance:none; background:none; border:0; padding:4px 0; text-align:right; text-align-last:right; text-overflow:ellipsis; max-width:100%; cursor:pointer; }
+  .regel option { background:var(--knop); color:var(--tekst); }
+  .lijn { stroke:var(--haarlijn); }
+  .sebka { width:100%; max-width:26rem; height:144px; margin:36px 0 28px; flex:0 1 144px; min-height:0; }
+  .vul { flex:1; }
+  .err { color:var(--oker); white-space:pre-wrap; }
 
-  header { background: var(--star) center/96px, linear-gradient(180deg, var(--deep), #0b1716 70%, var(--header-end)); border-bottom:1px solid var(--primary-50);
-    padding:calc(22px + env(safe-area-inset-top)) 16px 16px; text-align:center; }
-  header h1 { margin:0; font-size:24px; font-weight:600; letter-spacing:.04em; color:#fff; }
-  header p { margin:4px 0 0; color:#b4b4b4; font-size:14px; }
+  #home { overflow-y:auto; }
+  #home .uitleg { max-width:34rem; color:var(--tweede); }
+  #home .onder { padding-top:16px; }
+  #home .onder .klein { margin:12px 0; }
 
-  main { max-width: 860px; margin: 0 auto; padding: 16px 16px calc(40px + env(safe-area-inset-bottom)); }
-  .bar { display:flex; flex-wrap:wrap; gap:10px 14px; align-items:center; justify-content:center; margin-bottom:12px; }
-  button { font:inherit; padding:10px 22px; border-radius:999px; border:1px solid var(--gray-dark); background:transparent; color:var(--light); cursor:pointer; transition:all .2s ease-in-out; }
-  button:hover:not(:disabled) { border-color:var(--primary); color:var(--white); }
-  button.primary { background:var(--primary); border-color:var(--primary); color:var(--deep); font-weight:700; }
-  button.primary:hover:not(:disabled) { background:#2fc76b; color:var(--deep); }
-  button.small { padding:6px 14px; min-width:44px; }
-  button:disabled { opacity:.4; cursor:default; }
-  button:focus-visible, select:focus-visible, summary:focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
-  select { font:inherit; padding:8px 10px; border-radius:8px; border:1px solid var(--gray-dark); background:var(--panel); color:var(--light); max-width:100%; }
-  label { color:var(--gray); font-size:14px; display:inline-flex; gap:8px; align-items:center; }
+  .vast { padding:20px 0 12px; border-bottom:1px solid var(--haarlijn); min-height:56px; }
+  .plek { display:flex; align-items:center; gap:12px; color:var(--tweede); min-height:24px; }
+  .rub { width:16px; height:16px; flex:none; color:var(--tweede); }
+  .baan { flex:1; position:relative; min-height:0; }
+  #scroll { position:absolute; inset:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none; }
+  #scroll::-webkit-scrollbar { display:none; }
+  #log, #readList { list-style:none; margin:0; padding:0; }
+  #log li, .lees { font-family:Literata, Georgia, serif; font-size:calc(var(--verse-size) * .8); line-height:1.5; color:var(--nogniet); padding:16px 0 0; overflow-wrap:break-word; }
+  .ref { display:flex; align-items:center; gap:8px; font:14px/20px Inter, system-ui, sans-serif; color:var(--groen); margin-bottom:2px; }
+  #nowText { font-family:Literata, Georgia, serif; font-size:var(--verse-size); line-height:1.42; padding:24px 0 60vh; overflow-wrap:break-word; }
+  #nowText .ahead { color:var(--nogniet); }
+  #listen.empty #nowText { font:16px/1.5 Inter, system-ui, sans-serif; color:var(--tweede); }
+  #live { position:absolute; left:0; bottom:12px; width:auto; min-height:48px; padding:0 20px; font-size:15px; }
+  #stop { margin-top:12px; }
 
-  #status { font-size:14px; color:var(--gray); display:flex; gap:12px; align-items:center; justify-content:center; flex-wrap:wrap; min-height:26px; }
-  #state { font-weight:600; color:var(--accent); padding:2px 12px; border:1px solid var(--primary-50); border-radius:999px; background:var(--primary-10); }
-  #meter { width:120px; height:6px; border-radius:3px; background:var(--gray-dark); overflow:hidden; }
-  #meter i { display:block; height:100%; width:0; background:var(--primary); }
-  #err { color:#ff6b6b; white-space:pre-wrap; text-align:center; }
+  #read { height:auto; min-height:100dvh; }
+  #read .kop { position:sticky; top:0; background:var(--canvas); }
+  .passage { border-bottom:1px solid var(--haarlijn); padding:28px 0 24px; }
+  .passage h3 { font:500 22px/30px Literata, Georgia, serif; }
+  .arabisch { font:40px/64px Maghribi, serif; direction:rtl; text-align:left; }
+  .lees { color:var(--tekst); }
 
-  #now { position:relative; margin:44px 0 18px; padding:72px 34px 34px; min-height:260px; text-align:center;
-    background: var(--star) center/96px, linear-gradient(180deg, var(--card-a), var(--card-b));
-    border:1px solid var(--primary-50); border-radius: 50% 50% 18px 18px / 110px 110px 18px 18px;
-    box-shadow: 0 0 0 5px var(--bg), 0 0 0 6px var(--primary-10), 0 18px 40px var(--shadow); }
-  .marker { position:absolute; top:-30px; left:50%; width:60px; height:60px; margin-left:-30px; display:grid; place-items:center; }
-  .marker::before, .marker::after { content:""; position:absolute; inset:7px; background:var(--marker-bg); border:1.5px solid var(--primary); }
-  .marker::after { transform:rotate(45deg); }
-  .marker span { position:relative; z-index:1; font-size:13px; font-weight:700; color:var(--accent); letter-spacing:.02em; }
-  #sajda { display:inline-block; margin:0 0 14px; padding:6px 14px; border:1px solid var(--accent); border-radius:999px; color:var(--accent); font-size:14px; font-weight:600; }
-  #sajda[hidden] { display:none; }
-  #nowRef { color:var(--accent); font-size:14px; letter-spacing:.08em; text-transform:uppercase; margin-bottom:10px; min-height:22px; }
-  #nowText { font-size:var(--verse-size); line-height:1.5; color:var(--white); font-family: Georgia, "Times New Roman", serif; }
-  #now.uncertain #nowText { opacity:.55; }
-  #nowText .ahead { opacity:.45; }
-  main::after { content:""; display:block; height:45vh; }
-  html { scroll-behavior:smooth; }
-  #now.empty #nowText { color:var(--gray); font-size:17px; font-family:inherit; }
-
-  details { border:1px solid var(--gray-dark); border-radius:12px; padding:10px 16px; margin:14px 0; background:var(--panel); }
-  summary { cursor:pointer; color:var(--light); }
-  details .grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(250px,1fr)); gap:12px 18px; padding-top:12px; }
-  .note { font-size:13px; color:var(--gray); }
-
-  h2 { font-size:13px; font-weight:600; letter-spacing:.12em; text-transform:uppercase; color:var(--gray); margin:26px 0 4px; text-align:center; }
-  #log { list-style:none; padding:0; margin:0; }
-  #log li { padding:12px 0; border-top:1px solid var(--hair); display:grid; grid-template-columns: 62px 1fr; gap:10px; font-size:15px; align-items:start; }
-  #log li:first-child { border-top:0; }
-  #log .ref { color:var(--accent); font-weight:600; font-variant-numeric: tabular-nums; }
-  #credit { text-align:center; margin-top:28px; padding-top:16px; border-top:1px solid var(--hair); }
-  @media (max-width: 520px) {
-    #log li { grid-template-columns: 52px 1fr; }
-    #now { padding:46px 18px 24px; }
-  }
+  dialog { width:100%; max-width:42rem; max-height:88dvh; margin:auto auto 0; padding:24px 24px calc(24px + env(safe-area-inset-bottom)); border:0; border-radius:20px 20px 0 0; background:var(--knop); color:var(--tekst); overflow-y:auto; }
+  dialog::backdrop { background:#000a; }
+  dialog .klein { margin-top:16px; }
+  dialog .stap { display:flex; gap:12px; }
+  dialog .stap button { min-width:56px; min-height:48px; border-radius:12px; border:1px solid var(--rand); background:var(--canvas); }
+  dialog .knop { margin-top:24px; background:var(--canvas); }
+  #ask { padding-bottom:calc(16px + env(safe-area-inset-bottom)); }
+  #ask .knop { margin-top:16px; }
+  dialog input { width:22px; height:22px; accent-color:var(--groenvlak); }
 </style>
 </head>
 <body>
-<header>
-  <h1>Live Quran Translator</h1>
-  <p data-t="subtitle"></p>
-</header>
-<main>
-  <div class="bar">
-    <button id="start" class="primary" data-t="start"></button>
-    <button id="stop" disabled data-t="stop"></button>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <pattern id="ruit" width="32" height="48" patternUnits="userSpaceOnUse"><path d="M16 0 32 24 16 48 0 24Z" fill="none" class="lijn"/></pattern>
+    <symbol id="rub" viewBox="0 0 16 16"><path d="M3 3H13V13H3ZM8 1 15 8 8 15 1 8Z" fill="none" stroke="currentColor"/></symbol>
+  </defs>
+</svg>
+
+<main id="home" class="scherm">
+  <div class="kop"><h1 class="titel">Live Quran Translator</h1><button class="link" data-settings data-t="settings"></button></div>
+  <p class="uitleg" data-t="subtitle"></p>
+  <div style="padding-top:20px">
+    <label class="regel"><span data-t="language"></span><select id="lang"><option value="nl">Nederlands</option><option value="en">English</option></select></label>
+    <label class="regel"><span data-t="input"></span><select id="input"></select></label>
   </div>
-  <div class="bar">
-    <label><span data-t="language"></span> <select id="lang"><option value="nl">Nederlands</option><option value="en">English</option></select></label>
-    <label><span data-t="theme"></span> <select id="theme"><option value="dark" data-t="dark"></option><option value="light" data-t="light"></option></select></label>
-    <label><span data-t="textSize"></span> <button id="smaller" class="small" aria-label="A-">A−</button><button id="larger" class="small" aria-label="A+">A+</button></label>
+  <svg class="sebka" viewBox="0 0 352 144" preserveAspectRatio="none" aria-hidden="true"><rect width="352" height="144" fill="url(#ruit)"/></svg>
+  <div class="vul"></div>
+  <div class="onder">
+    <button id="toRead" class="regel" hidden><span data-t="readBack"></span><span id="readCount"></span></button>
+    <p class="klein" id="info" role="status"></p>
+    <p class="klein err" id="err" role="alert"></p>
+    <button id="start" class="knop hoofd" data-t="start"></button>
+    <p class="klein" id="credit" style="margin-bottom:0"></p>
   </div>
-
-  <div id="status">
-    <span id="state"></span>
-    <span id="meter"><i></i></span>
-    <span id="info"></span>
-  </div>
-  <div id="err"></div>
-
-  <section id="now" class="empty" aria-live="polite">
-    <div class="marker"><span id="nowNum">۞</span></div>
-    <div id="nowRef"></div>
-    <div id="sajda" role="status" hidden></div>
-    <div id="nowText" data-t="placeholder"></div>
-  </section>
-
-  <details>
-    <summary data-t="settings"></summary>
-    <div class="grid">
-      <label><span data-t="input"></span> <select id="input"></select></label>
-      <label><span data-t="model"></span> <select id="tier"><option value="full" data-t="tierFull"></option><option value="lite" data-t="tierLite"></option></select></label>
-      <label><input type="checkbox" id="hear"> <span data-t="hear"></span></label>
-    </div>
-    <p class="note" data-t="note"></p>
-  </details>
-
-  <h2 data-t="earlier"></h2>
-  <ul id="log"></ul>
-  <p class="note" id="credit"></p>
 </main>
+
+<main id="listen" class="scherm empty" hidden>
+  <div class="kop"><h1 class="titel groen" data-t="quran"></h1><button class="link" data-settings data-t="settings"></button></div>
+  <p class="klein" id="state" role="status"></p>
+  <div class="vast">
+    <div class="plek"><span id="nowRef"></span><svg id="rubNow" class="rub" role="img" hidden><title data-t="quarter"></title><use href="#rub"/></svg></div>
+    <div class="klein" id="unsure" data-t="unconfirmed" hidden></div>
+    <div class="klein oker" id="sajda" data-t="sajda" hidden></div>
+  </div>
+  <div class="baan">
+    <div id="scroll" tabindex="0"><ul id="log"></ul><div id="nowText"></div></div>
+    <button id="live" class="knop" data-t="toLive" hidden></button>
+  </div>
+  <button id="stop" class="knop stop" data-t="stop"></button>
+</main>
+
+<main id="read" class="scherm" hidden>
+  <div class="kop"><h1 class="titel" id="readTitle"></h1><button class="link" id="back" data-t="back"></button></div>
+  <p class="klein" id="readInfo"></p>
+  <div id="readList"></div>
+  <p class="klein" style="padding:24px 0" data-t="readNote"></p>
+</main>
+
+<dialog id="sheet" aria-labelledby="sheetTitle">
+  <h2 class="titel" id="sheetTitle" data-t="settings"></h2>
+  <div class="regel"><span data-t="textSize"></span><span class="stap"><button id="smaller" aria-label="A−">A−</button><button id="larger" aria-label="A+">A+</button></span></div>
+  <label class="regel"><span data-t="theme"></span><select id="theme"><option value="dark" data-t="dark"></option><option value="light" data-t="light"></option></select></label>
+  <label class="regel"><span data-t="model"></span><select id="tier"><option value="full" data-t="tierFull"></option><option value="lite" data-t="tierLite"></option></select></label>
+  <label class="regel" id="hearRow"><span data-t="hear"></span><input type="checkbox" id="hear"></label>
+  <p class="klein" data-t="note"></p>
+  <p class="klein" data-t="sources"></p>
+  <button class="knop" id="close" data-t="close"></button>
+</dialog>
+<dialog id="ask" aria-labelledby="askTitle">
+  <h2 class="titel" id="askTitle" data-t="askStop"></h2>
+  <button class="knop stop" id="yes" data-t="yesStop"></button>
+  <button class="knop" id="no" data-t="noStop" autofocus></button>
+</dialog>
 <script type="module" src="app.mjs"></script>
 </body>
 </html>
