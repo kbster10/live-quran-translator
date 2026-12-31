@@ -3,163 +3,236 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0e100e">
+<meta name="theme-color" content="#102f2a">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preload" href="letters/literata.woff2" as="font" type="font/woff2" crossorigin>
 <title>Live Quran Translator</title>
 <script>
-  // Thema vóór het tekenen zetten: de opgeslagen keuze, anders donker.
-  document.documentElement.dataset.theme = localStorage.getItem("theme") || "dark";
+  // Weergave vóór het tekenen zetten: de opgeslagen keuze, anders Atlas.
+  document.documentElement.dataset.theme = localStorage.getItem("lqt.home") || "atlas";
 </script>
 <script type="importmap">
 { "imports": { "onnxruntime-web/all": "./vendor/ort/ort.all.min.mjs", "@tilawa/core/web": "./vendor/tilawa/dist/web.js" } }
 </script>
 <style>
-  /* Zelfde ontwerp als de Tarawih-app 1.8: vlak, links uitgelijnd, warm nachtpalet. Lettertypen staan in de app zelf (offline). */
+  /* Zelfde ontwerp als de Android-app 1.11: vier weergaven, apart te kiezen voor het startscherm en het luisterscherm. Lettertypen staan in de app zelf (offline). */
   @font-face { font-family:Literata; src:url(letters/literata.woff2) format("woff2"); font-weight:200 900; font-display:swap; }
   @font-face { font-family:Inter; src:url(letters/inter.woff2) format("woff2"); font-weight:100 900; font-display:swap; }
   @font-face { font-family:Maghribi; src:url(letters/BouazziMaghribi-Regular.ttf) format("truetype"); font-display:swap; }
-  :root {
-    color-scheme:dark; --verse-size:25px;
-    --canvas:#0e100e; --knop:#1f231f; --tekst:#e8dfce; --tweede:#aba79c; --nogniet:#908b80; --rand:#6b6a62; --haarlijn:#2b2e2a;
-    --groen:#69a892; --groenvlak:#1e5c49; --opgroen:#e8dfce; --oker:#c69c53; --stoptekst:#f2d8d2; --stoprand:#9a7168;
-  }
-  :root[data-theme="light"] {
-    color-scheme:light;
-    --canvas:#f7f2e8; --knop:#ece5d6; --tekst:#1d211d; --tweede:#55574f; --nogniet:#6b685e; --rand:#858175; --haarlijn:#dcd4c3;
-    --groen:#1e5c49; --groenvlak:#1e5c49; --opgroen:#f7f2e8; --oker:#7a5512; --stoptekst:#7a2f22; --stoprand:#a4695d;
-  }
+  :root { color-scheme:dark; --read:26px; --serif:Literata, Georgia, serif; }
+  [data-theme=night] { --bg:#1a2228; --fg:#f0e7d7; --muted:#bdc9c9; --soft:#8d9a9d; --accent:#eac084; --line:#405357; --chip:#29363d; --key:#d0ead8; --inkKey:#112b26; --panel:#1e292f; --danger:#ffcabd; --dangerBg:#4a3231; }
+  [data-theme=atlas] { --bg:#102f2a; --fg:#f4eddd; --muted:#b7d1c5; --soft:#8ea79d; --accent:#ecc88e; --line:#3b6254; --chip:#1f4138; --key:#f3d297; --inkKey:#173930; --panel:#143b33; --danger:#ffcabd; --dangerBg:#4a3231; }
+  [data-theme=stilte] { --bg:#111815; --fg:#f4eee0; --muted:#b4c0b9; --soft:#84968e; --accent:#d3ab67; --line:#3c4c42; --chip:#202c26; --key:#e8dfce; --inkKey:#132e23; --panel:#19221e; --danger:#ffcabd; --dangerBg:#4a3231; }
+  [data-theme=paper] { color-scheme:light; --bg:#f5f0e4; --fg:#173f34; --muted:#4b655c; --soft:#5c7067; --accent:#855a22; --line:#cfc9b7; --chip:#e8e3d4; --key:#1e5c49; --inkKey:#fff8e8; --panel:#f5f0e4; --danger:#802a1e; --dangerBg:#f2ded8; }
   * { box-sizing:border-box; }
   [hidden] { display:none !important; }
   html, body { height:100%; margin:0; }
-  body { font:16px/1.5 Inter, system-ui, sans-serif; background:var(--canvas); color:var(--tekst); -webkit-text-size-adjust:100%; }
-  h1, h2, h3, p { margin:0; font-weight:400; }
-  .scherm { height:100dvh; max-width:42rem; margin:0 auto; padding:env(safe-area-inset-top) 24px calc(16px + env(safe-area-inset-bottom)); display:flex; flex-direction:column; }
-  .kop { display:flex; justify-content:space-between; align-items:center; gap:16px; min-height:56px; padding-top:8px; }
-  .titel { font-size:20px; line-height:28px; font-weight:600; }
-  .groen { color:var(--groen); } .oker { color:var(--oker); }
-  .klein { font-size:14px; line-height:20px; color:var(--tweede); }
-  .oker.klein { color:var(--oker); }
-  button, select { font:inherit; color:inherit; }
-  button { cursor:pointer; }
-  :focus-visible { outline:2px solid var(--groen); outline-offset:2px; }
-  .link { background:none; border:0; min-height:48px; padding:0 0 0 12px; font-size:14px; color:var(--tweede); }
-  .knop { width:100%; min-height:64px; padding:12px; border-radius:12px; border:1px solid var(--rand); background:var(--knop); font-size:17px; font-weight:500; }
-  .knop.hoofd { background:var(--groenvlak); border-color:var(--groen); color:var(--opgroen); }
-  .knop.stop { background:var(--canvas); border-color:var(--stoprand); color:var(--stoptekst); }
-  .knop:disabled { opacity:.6; cursor:default; }
-  .regel { display:flex; align-items:center; justify-content:space-between; gap:16px; width:100%; min-height:56px; padding:12px 0; margin:0; border:0; border-bottom:1px solid var(--haarlijn); background:none; text-align:left; }
-  .regel > :first-child { color:var(--tweede); flex:none; }
-  .regel > :last-child { text-align:right; min-width:0; }
-  .regel select { appearance:none; -webkit-appearance:none; background:none; border:0; padding:4px 0; text-align:right; text-align-last:right; text-overflow:ellipsis; max-width:100%; cursor:pointer; }
-  .regel option { background:var(--knop); color:var(--tekst); }
-  .lijn { stroke:var(--haarlijn); }
-  .sebka { width:100%; max-width:26rem; height:144px; margin:36px 0 28px; flex:0 1 144px; min-height:0; }
-  .vul { flex:1; }
-  .err { color:var(--oker); white-space:pre-wrap; }
+  body { font:400 16px/1.45 Inter, system-ui, sans-serif; background:var(--bg); color:var(--fg); -webkit-text-size-adjust:100%; }
+  h1, h2, h3, p { margin:0; }
+  button, select { font:inherit; color:inherit; letter-spacing:-.24px; }
+  button { display:inline-flex; align-items:center; justify-content:center; gap:8px; border:0; background:none; padding:0; min-height:48px; min-width:48px; border-radius:16px; cursor:pointer; line-height:1.2; font-weight:500; touch-action:manipulation; -webkit-tap-highlight-color:transparent; transition:background .16s, color .16s; }
+  button:active:not(:disabled) { filter:brightness(.91); }
+  :focus-visible { outline:2px solid currentColor; outline-offset:-3px; }
+  .ic { width:22px; height:22px; flex:none; pointer-events:none; }
+  .ic.s { width:17px; height:17px; }
+  .screen { max-width:42rem; margin:0 auto; padding-top:env(safe-area-inset-top); }
+  .primary, .secondary, .danger { width:100%; min-height:56px; gap:14px; padding:8px 12px; border-radius:80px; font-weight:650; background:var(--key); color:var(--inkKey); }
+  .secondary { background:var(--chip); color:var(--fg); border:1px solid var(--line); font-size:14px; font-weight:500; min-height:48px; }
+  .danger { background:var(--dangerBg); color:var(--danger); border:1px solid var(--danger); font-weight:520; }
+  .primary:disabled { opacity:.7; cursor:default; }
+  .separate { display:flex; align-items:center; gap:12px; color:var(--accent); }
+  .separate span { flex:1; height:1px; background:var(--line); }
+  .err { color:var(--accent); white-space:pre-wrap; }
 
-  #home { overflow-y:auto; }
-  #home .uitleg { max-width:34rem; color:var(--tweede); }
-  #home .onder { padding-top:16px; }
-  #home .onder .klein { margin:12px 0; }
+  #home { height:100dvh; display:flex; flex-direction:column; text-align:center; position:relative; padding-top:0; padding-bottom:calc(12px + env(safe-area-inset-bottom)); }
+  #homeGear { position:absolute; top:calc(10px + env(safe-area-inset-top)); right:3.1%; z-index:2; }
+  #homeScroll { flex:1; min-height:0; overflow:auto; scrollbar-width:none; display:flex; flex-direction:column; }
+  #art { flex:none; }
+  #art img { display:none; width:100%; height:min(98vw, 46dvh); object-fit:cover; object-position:bottom; }
+  #art .wave { display:block; width:235px; height:80px; margin:0 auto; }
+  #art .star { display:none; margin:0 6%; }
+  #art { margin-top:auto; padding-top:64px; }
+  [data-theme=atlas] #art { margin:0; padding:0; } [data-theme=atlas] #art img { display:block; } [data-theme=atlas] #art .wave { display:none; }
+  [data-theme=paper] #art .wave, [data-theme=night] #art .wave { display:none; } [data-theme=paper] #art .star, [data-theme=night] #art .star { display:flex; }
+  #name { margin:auto 0; padding:20px 6%; display:grid; justify-items:center; gap:12px; }
+  #name h1 { font:600 min(11vw, 46px)/1.15 var(--serif); letter-spacing:-1.8px; text-wrap:balance; }
+  #name p { font-size:17px; letter-spacing:-.4px; max-width:22rem; }
+  .base { padding:0 6%; }
+  .hard { font-size:13px; color:var(--muted); }
+  .diamond { width:6px; height:6px; transform:rotate(45deg); background:currentColor; }
+  .links { display:flex; justify-content:center; gap:24px; }
+  .links button { font-size:13px; color:var(--muted); gap:6px; }
+  .tiny { font-size:12px; line-height:1.5; color:var(--muted); }
 
-  .vast { padding:20px 0 12px; border-bottom:1px solid var(--haarlijn); min-height:56px; }
-  .plek { display:flex; align-items:center; gap:12px; color:var(--tweede); min-height:24px; }
-  .rub { width:16px; height:16px; flex:none; color:var(--tweede); }
-  .baan { flex:1; position:relative; min-height:0; }
-  #scroll { position:absolute; inset:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none; }
-  #scroll::-webkit-scrollbar { display:none; }
-  #log, #readList { list-style:none; margin:0; padding:0; }
-  #log li, .lees { font-family:Literata, Georgia, serif; font-size:calc(var(--verse-size) * .8); line-height:1.5; color:var(--nogniet); padding:16px 0 0; overflow-wrap:break-word; }
-  .ref { display:flex; align-items:center; gap:8px; font:14px/20px Inter, system-ui, sans-serif; color:var(--groen); margin-bottom:2px; }
-  #nowText { font-family:Literata, Georgia, serif; font-size:var(--verse-size); line-height:1.42; padding:24px 0 60vh; overflow-wrap:break-word; }
-  #nowText .ahead { color:var(--nogniet); }
-  #listen.empty #nowText { font:16px/1.5 Inter, system-ui, sans-serif; color:var(--tweede); }
-  #live { position:absolute; left:0; bottom:12px; width:auto; min-height:48px; padding:0 20px; font-size:15px; }
-  #stop { margin-top:12px; }
+  #listen { height:100dvh; display:flex; flex-direction:column; padding-bottom:calc(20px + env(safe-area-inset-bottom)); }
+  #top { display:flex; align-items:center; margin:10px 3.1% 8px 6%; height:50px; }
+  #top h2 { font:600 24px/1.15 var(--serif); letter-spacing:-.95px; margin-right:auto; }
+  #signal { display:flex; align-items:center; gap:6px; font-size:14px; font-weight:500; padding:0 6px; }
+  #signal .ic { width:20px; height:20px; color:var(--accent); }
+  #shine { position:relative; isolation:isolate; }
+  #shine::before { content:""; position:absolute; inset:3px; border-radius:50%; background:var(--chip); z-index:-1; }
+  .rule { height:1px; margin:0 6%; background:var(--line); flex:none; }
+  .source { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; column-gap:12px; min-height:47px; padding:13px 10px 6px; color:var(--accent); font-size:14px; font-weight:550; line-height:1.4; letter-spacing:-.18px; }
+  [lang=ar] { font-family:Maghribi, serif; font-weight:400; font-feature-settings:"dlig" 1; letter-spacing:0; }
+  .source [lang=ar] { font-size:20px; }
+  .source small { width:100%; text-align:center; font-size:13px; font-weight:400; margin-top:4px; }
+  .rub { width:15px; height:15px; }
+  #well { flex:1; position:relative; min-height:0; }
+  #scroll { position:absolute; inset:0; overflow-y:auto; overscroll-behavior:contain; overflow-anchor:none; scrollbar-width:none; }
+  #scroll::-webkit-scrollbar, #homeScroll::-webkit-scrollbar { display:none; }
+  .reading { padding:0 6%; font:400 var(--read)/1.385 var(--serif); letter-spacing:-.4px; text-align:center; text-wrap:balance; overflow-wrap:break-word; }
+  .reading.long { text-align:left; text-wrap:wrap; }
+  .ahead { color:var(--soft); }
+  #log { list-style:none; margin:0; padding:0; }
+  #log li { font-size:calc(var(--read) * .75); line-height:1.45; color:var(--soft); padding-top:22px; }
+  .ref { display:block; font:500 13px/20px Inter, system-ui, sans-serif; letter-spacing:0; color:var(--muted); margin-bottom:2px; }
+  #nowText { padding-top:26px; padding-bottom:60vh; }
+  #log:empty + #nowText { padding-top:18vh; }
+  #live { position:absolute; left:50%; bottom:12px; transform:translateX(-50%); width:auto; padding:0 24px; }
+  #notice { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px; padding:0 26px; text-align:center; background:var(--bg); }
+  #notice svg { width:235px; height:80px; color:var(--accent); max-width:100%; }
+  #notice.broken svg { width:38px; height:38px; }
+  #notice h2 { font:600 32px/1.2 var(--serif); letter-spacing:-1.1px; }
+  #notice p { line-height:1.55; color:var(--muted); max-width:290px; }
+  #retry { max-width:225px; }
+  #control { padding:10px 16px 0; flex:none; }
+  .sizes { display:flex; align-items:center; justify-content:space-between; margin:10px 0 8px; }
+  .round { border-radius:50%; background:var(--chip); font:600 17px/1 var(--serif); }
+  .round:disabled { color:var(--muted); background:none; border:1px solid var(--line); }
+  .sizes .tongue { flex:auto; font-size:14px; }
+  #stop { background:none; color:var(--fg); border:1px solid var(--line); font-size:14px; font-weight:620; min-height:52px; gap:8px; }
 
-  #read { height:auto; min-height:100dvh; }
-  #read .kop { position:sticky; top:0; background:var(--canvas); }
-  .passage { border-bottom:1px solid var(--haarlijn); padding:28px 0 24px; }
-  .passage h3 { font:500 22px/30px Literata, Georgia, serif; }
-  .arabisch { font:40px/64px Maghribi, serif; direction:rtl; text-align:left; }
-  .lees { color:var(--tekst); }
+  .page { min-height:100dvh; padding:env(safe-area-inset-top) 6% 32px; }
+  .head { position:sticky; top:0; z-index:1; background:var(--bg); display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 0; }
+  .head h2 { font:600 24px/1.25 var(--serif); letter-spacing:-.6px; }
+  .head button { font-size:14px; color:var(--muted); }
+  .page h3 { font-size:15px; font-weight:600; margin:26px 0 6px; }
+  .night { width:100%; min-height:60px; justify-content:space-between; text-align:left; border-radius:0; border-bottom:1px solid var(--line); font-weight:400; padding:12px 0; }
+  .night small { display:block; font-size:13px; line-height:1.5; color:var(--muted); }
+  .night .ic { color:var(--accent); }
+  .passage { padding:24px 0 28px; border-bottom:1px solid var(--line); }
+  .passage [lang=ar] { font-size:38px; line-height:1.5; }
+  .passage h3 { font:600 21px/1.4 var(--serif); margin:0; }
+  .passage .reading { padding:14px 0 0; text-align:left; text-wrap:wrap; font-size:calc(var(--read) * .8); line-height:1.5; }
+  .passage .ref { color:var(--accent); }
+  .why { font:400 13px/1.6 Inter, system-ui, sans-serif; color:var(--muted); letter-spacing:0; margin-top:8px; }
+  .why b { display:block; color:var(--accent); font-weight:600; }
 
-  dialog { width:100%; max-width:42rem; max-height:88dvh; margin:auto auto 0; padding:24px 24px calc(24px + env(safe-area-inset-bottom)); border:0; border-radius:20px 20px 0 0; background:var(--knop); color:var(--tekst); overflow-y:auto; }
-  dialog::backdrop { background:#000a; }
-  dialog .klein { margin-top:16px; }
-  dialog .stap { display:flex; gap:12px; }
-  dialog .stap button { min-width:56px; min-height:48px; border-radius:12px; border:1px solid var(--rand); background:var(--canvas); }
-  dialog .knop { margin-top:24px; background:var(--canvas); }
-  #ask { padding-bottom:calc(16px + env(safe-area-inset-bottom)); }
-  #ask .knop { margin-top:16px; }
-  dialog input { width:22px; height:22px; accent-color:var(--groenvlak); }
+  dialog { width:100%; max-width:42rem; max-height:94dvh; margin:auto auto 0; padding:17px 22px calc(26px + env(safe-area-inset-bottom)); border:0; border-radius:28px 28px 0 0; background:var(--panel); color:var(--fg); overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none; }
+  dialog::backdrop { background:rgba(2,12,10,.63); }
+  .sheethead { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
+  .sheethead h2 { font:600 23px/1.26 var(--serif); letter-spacing:-.6px; }
+  .sheethead button { margin-right:-9px; color:var(--muted); }
+  dialog h3 { font-size:15px; font-weight:600; letter-spacing:-.2px; margin:17px 0 8px; }
+  dialog p { font-size:14px; line-height:1.55; color:var(--muted); margin:10px 0; }
+  .options { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .options button { border-radius:14px; padding:9px 10px; justify-content:flex-start; background:var(--chip); font-size:14px; }
+  .options button[aria-pressed=true], .segment button[aria-pressed=true] { color:var(--inkKey); background:var(--key); }
+  .options .ic { width:15px; height:15px; margin-left:auto; } .options button[aria-pressed=false] .ic { visibility:hidden; }
+  .swatch { width:23px; height:23px; flex:none; border:1px solid #8e9c94; border-radius:7px; background:var(--bg); display:grid; place-items:center; }
+  .swatch::after { content:""; width:9px; height:9px; border-radius:50%; background:var(--accent); }
+  .segment { display:flex; gap:6px; } .segment button { flex:1; background:var(--chip); border-radius:24px; font-size:14px; }
+  .sheetline { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:48px; border-bottom:1px solid var(--line); font-size:14px; }
+  .sheetline > span { color:var(--muted); flex:none; }
+  .sheetline select { appearance:none; -webkit-appearance:none; min-width:0; min-height:44px; background:none; border:0; padding:0; text-align:right; text-align-last:right; text-overflow:ellipsis; font-weight:550; cursor:pointer; }
+  .sheetline option { background:var(--panel); color:var(--fg); }
+  .sheetline input { width:22px; height:22px; accent-color:var(--key); }
+  dialog .primary { margin-top:18px; min-height:52px; } dialog .danger { margin-top:10px; min-height:52px; }
+  /* Breed scherm: het landschap over de volle breedte, de rest in een kolom. */
+  @media (min-width:43rem) { #home { max-width:none; } #art img { height:45dvh; object-position:center 76%; } #name, #home .base { width:100%; max-width:42rem; margin-left:auto; margin-right:auto; } }
+  @media (max-height:640px) { #art img { height:38dvh; } #name { padding-block:10px; gap:6px; } #name h1 { font-size:32px; } #name p { font-size:15px; } }
+  @media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
 </style>
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <defs>
-    <pattern id="ruit" width="32" height="48" patternUnits="userSpaceOnUse"><path d="M16 0 32 24 16 48 0 24Z" fill="none" class="lijn"/></pattern>
-    <symbol id="rub" viewBox="0 0 16 16"><path d="M3 3H13V13H3ZM8 1 15 8 8 15 1 8Z" fill="none" stroke="currentColor"/></symbol>
-  </defs>
-</svg>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-mic" viewBox="0 0 24 24"><g transform="translate(12 12) scale(0.9)"><rect x="-3.9" y="-11" width="7.8" height="13.4" rx="3.9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M-8 0A8 7 0 0 0 8 0M0 7V11M-3.5 11H3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.1"/><path d="M9.6 2h4.8l.6 2.7 2 .9 2.4-1.3 2.4 4.1-2 2 .2 1.6-.2 1.7 2 1.9-2.4 4.1-2.5-1.3-1.9.9-.6 2.7H9.6L9 19.3l-2-.9-2.4 1.3-2.4-4.1 2-1.9L4 12l.2-1.6-2-2 2.4-4.1L7 5.6l2-.9Z"/></g></symbol>
+<symbol id="i-globe" viewBox="0 0 24 24"><g transform="translate(12 12) scale(1)"><path d="M0-8.4A8.4 8.4 0 1 0 .01-8.4M-8.2 0H8.2M0-8.4C-5-4-5 4 0 8.4C5 4 5-4 0-8.4" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/></g></symbol>
+<symbol id="i-book" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6C8.5 3.8 5 4 2 5v14c3-1 6.5-1.2 10 1 3.5-2.2 7-2 10-1V5c-3-1-6.5-1.2-10 1v14"/></g></symbol>
+<symbol id="i-star" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 1.6 3.1 3.1h4.3v4.2l3 3.1-3 3.1v4.3h-4.3l-3.1 3-3.1-3H4.6v-4.3L1.7 12l2.9-3.1V4.7H9Z"/><path d="m12 8 4 4-4 4-4-4z" fill="currentColor" stroke="none"/></g></symbol>
+<symbol id="i-right" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></g></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M6 18 18 6"/></g></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m4 13 5 5L20 6"/></g></symbol>
+<symbol id="i-stop" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="2.6" fill="currentColor" stroke="none"/></g></symbol>
+<symbol id="i-find" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 11v2m4-6v10m4-14v18m4-15v12m4-9v6m4-4v2"/></g></symbol>
+<symbol id="i-lost" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5a3 3 0 0 1 6 0v5M9 9v2a3 3 0 0 0 5 2m4-3v1.5m-1 4A7 7 0 0 1 5 11m7 7v4m-4 0h8M2 2l20 20"/></g></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><g transform="translate(12 12) scale(1)"><circle cx="0" cy="0" r="4.5" fill="currentColor"/><g transform="rotate(0)"><path d="M0-7V-9.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g><g transform="rotate(45)"><path d="M0-7V-9.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g><g transform="rotate(90)"><path d="M0-7V-9.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g><g transform="rotate(135)"><path d="M0-7V-9.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g><g transform="rotate(180)"><path d="M0-7V-9.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g><g transform="rotate(225)"><path d="M0-7V-9.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g><g transform="rotate(270)"><path d="M0-7V-9.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g><g transform="rotate(315)"><path d="M0-7V-9.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g></g></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><g transform="translate(12 12) scale(1)"><path d="M3-9A9.5 9.5 0 1 0 10 3A8 8 0 0 1 3-9Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g></symbol>
+<symbol id="i-wave" viewBox="0 0 264 88"><rect x="2.6" y="42.9" width="2.8" height="2.8" rx="1.4" fill="currentColor" /><rect x="8.4" y="42.9" width="2.8" height="2.8" rx="1.4" fill="currentColor" /><rect x="14.2" y="41.8" width="2.8" height="4.3" rx="1.4" fill="currentColor" /><rect x="20.1" y="39.1" width="2.8" height="9.7" rx="1.4" fill="currentColor" /><rect x="25.9" y="37" width="2.8" height="14" rx="1.4" fill="currentColor" /><rect x="31.7" y="40.2" width="2.8" height="7.6" rx="1.4" fill="currentColor" /><rect x="37.5" y="41.3" width="2.8" height="5.4" rx="1.4" fill="currentColor" /><rect x="43.3" y="41.8" width="2.8" height="4.3" rx="1.4" fill="currentColor" /><rect x="49.1" y="39.7" width="2.8" height="8.6" rx="1.4" fill="currentColor" /><rect x="55" y="34.3" width="2.8" height="19.4" rx="1.4" fill="currentColor" /><rect x="60.8" y="28.3" width="2.8" height="31.3" rx="1.4" fill="currentColor" /><rect x="66.6" y="31" width="2.8" height="25.9" rx="1.4" fill="currentColor" /><rect x="72.4" y="35.4" width="2.8" height="17.3" rx="1.4" fill="currentColor" /><rect x="78.2" y="40.2" width="2.8" height="7.6" rx="1.4" fill="currentColor" /><rect x="84.1" y="38.6" width="2.8" height="10.8" rx="1.4" fill="currentColor" /><rect x="89.9" y="30" width="2.8" height="28.1" rx="1.4" fill="currentColor" /><rect x="95.7" y="18.6" width="2.8" height="50.8" rx="1.4" fill="currentColor" /><rect x="101.5" y="10" width="2.8" height="68" rx="1.4" fill="currentColor" /><rect x="107.3" y="23.5" width="2.8" height="41" rx="1.4" fill="currentColor" /><rect x="113.1" y="32.7" width="2.8" height="22.7" rx="1.4" fill="currentColor" /><rect x="119" y="27.3" width="2.8" height="33.5" rx="1.4" fill="currentColor" /><rect x="124.8" y="15.4" width="2.8" height="57.2" rx="1.4" fill="currentColor" /><rect x="130.6" y="2.4" width="2.8" height="83.2" rx="1.4" fill="currentColor" /><rect x="136.4" y="6.7" width="2.8" height="74.5" rx="1.4" fill="currentColor" /><rect x="142.2" y="25.6" width="2.8" height="36.7" rx="1.4" fill="currentColor" opacity=".35" /><rect x="148.1" y="29.4" width="2.8" height="29.2" rx="1.4" fill="currentColor" opacity=".35" /><rect x="153.9" y="21.3" width="2.8" height="45.4" rx="1.4" fill="currentColor" opacity=".35" /><rect x="159.7" y="26.2" width="2.8" height="35.6" rx="1.4" fill="currentColor" opacity=".35" /><rect x="165.5" y="35.4" width="2.8" height="17.3" rx="1.4" fill="currentColor" opacity=".35" /><rect x="171.3" y="38.6" width="2.8" height="10.8" rx="1.4" fill="currentColor" opacity=".35" /><rect x="177.1" y="40.2" width="2.8" height="7.6" rx="1.4" fill="currentColor" opacity=".35" /><rect x="183" y="37" width="2.8" height="14" rx="1.4" fill="currentColor" opacity=".35" /><rect x="188.8" y="28.9" width="2.8" height="30.2" rx="1.4" fill="currentColor" opacity=".35" /><rect x="194.6" y="26.7" width="2.8" height="34.6" rx="1.4" fill="currentColor" opacity=".35" /><rect x="200.4" y="36.4" width="2.8" height="15.1" rx="1.4" fill="currentColor" opacity=".35" /><rect x="206.2" y="39.1" width="2.8" height="9.7" rx="1.4" fill="currentColor" opacity=".35" /><rect x="212.1" y="41.3" width="2.8" height="5.4" rx="1.4" fill="currentColor" opacity=".35" /><rect x="217.9" y="41.8" width="2.8" height="4.3" rx="1.4" fill="currentColor" opacity=".35" /><rect x="223.7" y="39.7" width="2.8" height="8.6" rx="1.4" fill="currentColor" opacity=".35" /><rect x="229.5" y="37" width="2.8" height="14" rx="1.4" fill="currentColor" opacity=".35" /><rect x="235.3" y="38.6" width="2.8" height="10.8" rx="1.4" fill="currentColor" opacity=".35" /><rect x="241.1" y="41.3" width="2.8" height="5.4" rx="1.4" fill="currentColor" opacity=".35" /><rect x="247" y="42.4" width="2.8" height="3.2" rx="1.4" fill="currentColor" opacity=".35" /><rect x="252.8" y="42.9" width="2.8" height="2.8" rx="1.4" fill="currentColor" opacity=".35" /><rect x="258.6" y="42.9" width="2.8" height="2.8" rx="1.4" fill="currentColor" opacity=".35" /></symbol>
+</defs></svg>
 
-<main id="home" class="scherm">
-  <div class="kop"><h1 class="titel">Live Quran Translator</h1><button class="link" data-settings data-t="settings"></button></div>
-  <p class="uitleg" data-t="subtitle"></p>
-  <div style="padding-top:20px">
-    <label class="regel"><span data-t="language"></span><select id="lang"><option value="nl">Nederlands</option><option value="en">English</option></select></label>
-    <label class="regel"><span data-t="input"></span><select id="input"></select></label>
+<main id="home" class="screen">
+  <button id="homeGear" data-settings data-label="settings"><svg class="ic"><use href="#i-gear"/></svg></button>
+  <div id="homeScroll">
+    <div id="art"><img src="atlas.svg" alt=""><svg class="wave" aria-hidden="true"><use href="#i-wave"/></svg><div class="separate star"><span></span><svg class="ic s"><use href="#i-star"/></svg><span></span></div></div>
+    <div id="name"><h1>Live Quran Translator</h1><p data-t="subtitle"></p></div>
   </div>
-  <svg class="sebka" viewBox="0 0 352 144" preserveAspectRatio="none" aria-hidden="true"><rect width="352" height="144" fill="url(#ruit)"/></svg>
-  <div class="vul"></div>
-  <div class="onder">
-    <button id="toRead" class="regel" hidden><span data-t="readBack"></span><span id="readCount"></span></button>
-    <p class="klein" id="info" role="status"></p>
-    <p class="klein err" id="err" role="alert"></p>
-    <button id="start" class="knop hoofd" data-t="start"></button>
-    <p class="klein" id="credit" style="margin-bottom:0"></p>
+  <div class="base">
+    <p class="tiny" id="info" role="status"></p>
+    <p class="tiny err" id="err" role="alert"></p>
+    <button class="hard" data-settings><span class="diamond"></span><span id="micName"></span></button>
+    <button id="start" class="primary"><svg class="ic"><use href="#i-mic"/></svg><span data-t="start"></span></button>
+    <div class="links">
+      <button data-tongue><svg class="ic s"><use href="#i-globe"/></svg><span data-t="tongue"></span></button>
+      <button id="toRead"><svg class="ic s"><use href="#i-book"/></svg><span data-t="readBack"></span></button>
+    </div>
+    <p class="tiny" id="credit"></p>
   </div>
 </main>
 
-<main id="listen" class="scherm empty" hidden>
-  <div class="kop"><h1 class="titel groen" data-t="quran"></h1><button class="link" data-settings data-t="settings"></button></div>
-  <p class="klein" id="state" role="status"></p>
-  <div class="vast">
-    <div class="plek"><span id="nowRef"></span><svg id="rubNow" class="rub" role="img" hidden><title data-t="quarter"></title><use href="#rub"/></svg></div>
-    <div class="klein" id="unsure" data-t="unconfirmed" hidden></div>
-    <div class="klein oker" id="sajda" data-t="sajda" hidden></div>
+<main id="listen" class="screen" hidden>
+  <div id="top"><h2 data-t="quran"></h2><span id="signal" role="status"><span id="state"></span><svg class="ic" aria-hidden="true"><use id="stateIcon" href="#i-find"/></svg></span>
+    <button id="shine" data-label="swap" hidden><svg class="ic"><use id="shineIcon" href="#i-sun"/></svg></button>
+    <button data-settings data-label="settings"><svg class="ic"><use href="#i-gear"/></svg></button></div>
+  <div class="rule"></div>
+  <div class="source" id="source"><span id="nowRef"></span><svg id="rubNow" class="rub" role="img" hidden><title data-t="quarter"></title><use href="#i-star"/></svg><span id="nowAr" lang="ar" dir="rtl"></span><small id="sajda" hidden></small></div>
+  <div id="well">
+    <div id="scroll" tabindex="0"><ul id="log"></ul><div id="nowText" class="reading"></div></div>
+    <button id="live" class="secondary" data-t="toLive" hidden></button>
+    <div id="notice"><svg aria-hidden="true"><use id="noticeIcon" href="#i-wave"/></svg><h2 id="noticeTitle"></h2><p id="noticeText"></p><button id="retry" class="primary" data-t="retry" hidden></button></div>
   </div>
-  <div class="baan">
-    <div id="scroll" tabindex="0"><ul id="log"></ul><div id="nowText"></div></div>
-    <button id="live" class="knop" data-t="toLive" hidden></button>
+  <div id="control">
+    <div class="separate"><span></span><svg class="ic s"><use href="#i-star"/></svg><span></span></div>
+    <div class="sizes"><button class="round" data-size="-2" data-label="smaller">A−</button><button class="tongue" data-tongue><svg class="ic s"><use href="#i-globe"/></svg><span data-t="tongue"></span></button><button class="round" data-size="2" data-label="larger">A+</button></div>
+    <button id="stop" class="primary"><svg class="ic s"><use href="#i-stop"/></svg><span data-t="stop"></span></button>
   </div>
-  <button id="stop" class="knop stop" data-t="stop"></button>
 </main>
 
-<main id="read" class="scherm" hidden>
-  <div class="kop"><h1 class="titel" id="readTitle"></h1><button class="link" id="back" data-t="back"></button></div>
-  <p class="klein" id="readInfo"></p>
+<main id="nights" class="screen page" hidden>
+  <div class="head"><h2 data-t="readBack"></h2><button data-back="home" data-t="back"></button></div>
+  <div id="nightList"></div>
+  <p class="tiny" style="margin-top:28px" data-t="readNote"></p>
+  <button id="wipe" class="secondary" style="margin-top:18px" data-t="wipe"></button>
+</main>
+<main id="read" class="screen page" hidden>
+  <div class="head"><h2 id="readTitle"></h2><button data-back="nights" data-t="back"></button></div>
+  <p class="tiny" id="readInfo"></p>
   <div id="readList"></div>
-  <p class="klein" style="padding:24px 0" data-t="readNote"></p>
 </main>
 
 <dialog id="sheet" aria-labelledby="sheetTitle">
-  <h2 class="titel" id="sheetTitle" data-t="settings"></h2>
-  <div class="regel"><span data-t="textSize"></span><span class="stap"><button id="smaller" aria-label="A−">A−</button><button id="larger" aria-label="A+">A+</button></span></div>
-  <label class="regel"><span data-t="theme"></span><select id="theme"><option value="dark" data-t="dark"></option><option value="light" data-t="light"></option></select></label>
-  <label class="regel"><span data-t="model"></span><select id="tier"><option value="full" data-t="tierFull"></option><option value="lite" data-t="tierLite"></option></select></label>
-  <label class="regel" id="hearRow"><span data-t="hear"></span><input type="checkbox" id="hear"></label>
-  <p class="klein" data-t="note"></p>
-  <p class="klein" data-t="sources"></p>
-  <button class="knop" id="close" data-t="close"></button>
+  <div class="sheethead"><h2 id="sheetTitle" data-t="settings"></h2><button data-close data-label="close"><svg class="ic"><use href="#i-close"/></svg></button></div>
+  <h3 data-t="homeLook"></h3><div class="options" data-look="home"></div>
+  <h3 data-t="listenLook"></h3><div class="options" data-look="listen"></div>
+  <h3 data-t="language"></h3><div class="segment" id="lang"><button value="nl">Nederlands</button><button value="en">English</button></div>
+  <h3 data-t="textSize"></h3><div class="segment"><button data-size="-2" data-label="smaller">A−</button><button data-size="2" data-label="larger">A+</button></div>
+  <div style="height:14px"></div>
+  <label class="sheetline"><span data-t="input"></span><select id="input"></select></label>
+  <label class="sheetline"><span data-t="keep"></span><select id="keep"></select></label>
+  <label class="sheetline"><span data-t="school"></span><select id="school"></select></label>
+  <label class="sheetline"><span data-t="model"></span><select id="tier"></select></label>
+  <label class="sheetline" id="hearRow"><span data-t="hear"></span><input type="checkbox" id="hear"></label>
+  <p data-t="note"></p>
+  <p data-t="sources"></p>
 </dialog>
 <dialog id="ask" aria-labelledby="askTitle">
-  <h2 class="titel" id="askTitle" data-t="askStop"></h2>
-  <button class="knop stop" id="yes" data-t="yesStop"></button>
-  <button class="knop" id="no" data-t="noStop" autofocus></button>
+  <div class="sheethead"><h2 id="askTitle"></h2><button data-close data-label="close"><svg class="ic"><use href="#i-close"/></svg></button></div>
+  <p id="askText"></p>
+  <button class="danger" id="yes"></button>
+  <button class="primary" id="no" autofocus></button>
 </dialog>
 <script type="module" src="app.mjs"></script>
 </body>

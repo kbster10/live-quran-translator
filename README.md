@@ -17,7 +17,8 @@ wrong, especially with background noise, and a du'a or ordinary speech can be mi
   Terms: https://quranenc.com/en/browse/dutch_center and https://quranenc.com/en/browse/english_rwwad
 - Verse recognition: Tilawa (`@tilawa/core`, models and reference), MIT licence, https://github.com/yazinsai/tilawa.
   See `vendor/tilawa/LICENSE` and `vendor/tilawa/NOTICE.md`.
-- Verses of prostration and hizb quarters: Tanzil.net (`quran-data.xml` 1.0), CC BY, https://tanzil.net. Hafs numbering.
+- Hizb quarters: Tanzil.net (`quran-data.xml` 1.0), CC BY, https://tanzil.net. Hafs numbering. The table of verses of
+  sajdah per school of law was compiled for this app and has not yet been checked by an imam or teacher.
 - Typefaces, SIL Open Font License 1.1 (licence texts in `letters/`): Literata and Inter, reduced to Latin characters;
   Bouazzi Maghribi, unmodified.
 - ONNX Runtime Web, MIT licence, https://github.com/microsoft/onnxruntime.
